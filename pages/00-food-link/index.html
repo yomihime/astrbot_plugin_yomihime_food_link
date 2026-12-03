@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN" data-page-name="00-food-link">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>如月怜的美食连结</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <aside>
+    <div class="brand"><span aria-hidden="true" class="brand-mark">✦</span><span>如月怜的<span class="brand-name">美食连结</span></span></div>
+    <nav aria-label="页面导航">
+      <a href="#menu" aria-current="page">公共菜单</a>
+      <a href="#settings">推荐设置</a>
+    </nav>
+  </aside>
+  <main>
+    <header><span>美食连结</span><span aria-hidden="true"> / </span><span id="location">公共菜单</span></header>
+    <p role="status" id="status">正在读取菜单…</p>
+    <button id="retry" hidden>重新加载</button>
+    <section id="menu">
+      <div class="heading">
+        <h1>公共菜单</h1><button class="primary" id="add" disabled>＋ 添加菜品</button>
+      </div>
+      <div class="toolbar">
+        <input type="search" id="search" aria-label="搜索菜名、别名或标签" placeholder="搜索菜名、别名或标签">
+        <select id="filter" aria-label="按推荐状态筛选">
+          <option value="all">全部状态</option><option value="enabled">已启用</option><option value="disabled">已停用</option>
+        </select>
+        <span id="count" aria-live="polite"></span>
+      </div>
+      <ul id="foods"></ul>
+      <p id="empty" hidden>没有符合条件的菜品。</p>
+    </section>
+    <section id="settings" hidden>
+      <div class="heading"><h1>推荐设置</h1></div>
+      <div class="setting">
+        <div><h2><label for="send-images">随推荐发送图片</label></h2><p id="image-hint">推荐有配图的菜品时，随菜名发送图片。</p></div>
+        <input type="checkbox" id="send-images" role="switch" aria-describedby="image-hint" disabled>
+      </div>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="edit-form">
+      <h2 id="editor-title">编辑菜品</h2>
+      <label for="name">菜名</label><input id="name" required autocomplete="off">
+      <label for="tags">标签</label><textarea id="tags" rows="3" aria-describedby="tag-hint"></textarea>
+      <p class="hint" id="tag-hint">多个标签用逗号或换行分隔，例如「菜系:川菜，食材:豆腐」。</p>
+      <label for="recipe">菜谱</label><textarea id="recipe" rows="5" placeholder="【暂无菜谱】"></textarea>
+      <label class="check"><input type="checkbox" id="enabled">启用推荐</label>
+      <p id="edit-error" role="alert"></p>
+      <div class="actions"><button type="button" id="cancel">取消</button><button class="primary" id="save">保存菜品</button></div>
+    </form>
+  </dialog>
+  <div id="presets" hidden>
+    <img data-preset="huangmenji-rice" src="./images/huangmenji-rice.webp" alt="">
+    <img data-preset="tomato-egg-noodles" src="./images/tomato-egg-noodles.webp" alt="">
+    <img data-preset="mushroom-greens-congee" src="./images/mushroom-greens-congee.webp" alt="">
+    <img data-preset="cabbage-dumplings" src="./images/cabbage-dumplings.webp" alt="">
+    <img data-preset="mapo-tofu" src="./images/mapo-tofu.webp" alt="">
+    <img data-preset="curry-rice" src="./images/curry-rice.webp" alt="">
+    <img data-preset="tomato-beef-brisket-noodles" src="./images/tomato-beef-brisket-noodles.webp" alt="">
+    <img data-preset="gongbao-chicken" src="./images/gongbao-chicken.webp" alt="">
+    <img data-preset="egg-fried-rice" src="./images/egg-fried-rice.webp" alt="">
+    <img data-preset="millet-pumpkin-congee" src="./images/millet-pumpkin-congee.webp" alt="">
+    <img data-preset="scallion-oil-noodles" src="./images/scallion-oil-noodles.webp" alt="">
+    <img data-preset="three-delicacies" src="./images/three-delicacies.webp" alt="">
+    <img data-preset="steamed-fish" src="./images/steamed-fish.webp" alt="">
+    <img data-preset="sour-soup-dumplings" src="./images/sour-soup-dumplings.webp" alt="">
+    <img data-preset="braised-beef-noodles" src="./images/braised-beef-noodles.webp" alt="">
+    <img data-preset="shiitake-bok-choy" src="./images/shiitake-bok-choy.webp" alt="">
+    <img data-preset="jianbing-guozi" src="./images/jianbing-guozi.webp" alt="">
+    <img data-preset="roujiamo" src="./images/roujiamo.webp" alt="">
+    <img data-preset="hot-dry-noodles" src="./images/hot-dry-noodles.webp" alt="">
+    <img data-preset="luosifen" src="./images/luosifen.webp" alt="">
+    <img data-preset="char-siu-rice" src="./images/char-siu-rice.webp" alt="">
+    <img data-preset="bibimbap" src="./images/bibimbap.webp" alt="">
+    <img data-preset="assorted-sushi" src="./images/assorted-sushi.webp" alt="">
+    <img data-preset="margherita-pizza" src="./images/margherita-pizza.webp" alt="">
+    <img data-preset="garden-salad" src="./images/garden-salad.webp" alt="">
+    <img data-preset="cheeseburger" src="./images/cheeseburger.webp" alt="">
+    <img data-preset="xiaolongbao" src="./images/xiaolongbao.webp" alt="">
+    <img data-preset="cheung-fun" src="./images/cheung-fun.webp" alt="">
+    <img data-preset="dry-fried-green-beans" src="./images/dry-fried-green-beans.webp" alt="">
+    <img data-preset="sweet-sour-ribs" src="./images/sweet-sour-ribs.webp" alt="">
+    <img data-preset="katsudon" src="./images/katsudon.webp" alt="">
+    <img data-preset="spaghetti-bolognese" src="./images/spaghetti-bolognese.webp" alt="">
+    <img data-preset="malatang" src="./images/malatang.webp" alt="">
+    <img data-preset="lanzhou-beef-noodles" src="./images/lanzhou-beef-noodles.webp" alt="">
+    <img data-preset="shaxian-peanut-noodles" src="./images/shaxian-peanut-noodles.webp" alt="">
+    <img data-preset="chongqing-xiaomian" src="./images/chongqing-xiaomian.webp" alt="">
+    <img data-preset="crossing-the-bridge-noodles" src="./images/crossing-the-bridge-noodles.webp" alt="">
+    <img data-preset="soy-sauce-chow-mein" src="./images/soy-sauce-chow-mein.webp" alt="">
+    <img data-preset="yuxiang-pork-rice" src="./images/yuxiang-pork-rice.webp" alt="">
+    <img data-preset="pork-wonton-soup" src="./images/pork-wonton-soup.webp" alt="">
+    <img data-preset="grilled-cold-noodles" src="./images/grilled-cold-noodles.webp" alt="">
+    <img data-preset="oden" src="./images/oden.webp" alt="">
+    <img data-preset="maocai" src="./images/maocai.webp" alt="">
+    <img data-preset="mala-dry-pot" src="./images/mala-dry-pot.webp" alt="">
+    <img data-preset="crispy-fried-chicken" src="./images/crispy-fried-chicken.webp" alt="">
+    <img data-preset="teriyaki-chicken-bento" src="./images/teriyaki-chicken-bento.webp" alt="">
+    <img data-preset="shaanxi-liangpi" src="./images/shaanxi-liangpi.webp" alt="">
+    <img data-preset="cold-chicken-noodles" src="./images/cold-chicken-noodles.webp" alt="">
+    <img data-preset="hot-sour-glass-noodles" src="./images/hot-sour-glass-noodles.webp" alt="">
+    <img data-preset="beijing-zhajiangmian" src="./images/beijing-zhajiangmian.webp" alt="">
+    <img data-preset="double-roast-rice" src="./images/double-roast-rice.webp" alt="">
+    <img data-preset="cantonese-claypot-rice" src="./images/cantonese-claypot-rice.webp" alt="">
+    <img data-preset="budae-jjigae" src="./images/budae-jjigae.webp" alt="">
+    <img data-preset="chargrilled-chicken-rice" src="./images/chargrilled-chicken-rice.webp" alt="">
+    <img data-preset="longjiang-pork-knuckle-rice" src="./images/longjiang-pork-knuckle-rice.webp" alt="">
+    <img data-preset="taiwanese-braised-pork-rice" src="./images/taiwanese-braised-pork-rice.webp" alt="">
+    <img data-preset="roast-duck-rice" src="./images/roast-duck-rice.webp" alt="">
+    <img data-preset="sichuan-chili-chicken" src="./images/sichuan-chili-chicken.webp" alt="">
+    <img data-preset="pickled-mustard-fish" src="./images/pickled-mustard-fish.webp" alt="">
+    <img data-preset="sichuan-boiled-fish" src="./images/sichuan-boiled-fish.webp" alt="">
+    <img data-preset="mao-xue-wang" src="./images/mao-xue-wang.webp" alt="">
+    <img data-preset="dry-pot-cauliflower" src="./images/dry-pot-cauliflower.webp" alt="">
+    <img data-preset="spicy-grilled-fish" src="./images/spicy-grilled-fish.webp" alt="">
+    <img data-preset="cumin-lamb-skewers" src="./images/cumin-lamb-skewers.webp" alt="">
+    <img data-preset="milk-tea-red-bean-bun" src="./images/milk-tea-red-bean-bun.webp" alt="">
+    <img data-preset="tuna-onigiri" src="./images/tuna-onigiri.webp" alt="">
+    <img data-preset="egg-greens-instant-noodles" src="./images/egg-greens-instant-noodles.webp" alt="">
+    <img data-preset="cafeteria-tomato-egg-set" src="./images/cafeteria-tomato-egg-set.webp" alt="">
+    <img data-preset="har-gow" src="./images/har-gow.webp" alt="">
+    <img data-preset="century-egg-pork-congee" src="./images/century-egg-pork-congee.webp" alt="">
+    <img data-preset="shepherds-purse-tofu-soup" src="./images/shepherds-purse-tofu-soup.webp" alt="">
+    <img data-preset="scallion-lamb" src="./images/scallion-lamb.webp" alt="">
+    <img data-preset="fish-fragrant-eggplant" src="./images/fish-fragrant-eggplant.webp" alt="">
+    <img data-preset="stir-fried-broccoli" src="./images/stir-fried-broccoli.webp" alt="">
+    <img data-preset="chicken-shiitake-dumplings" src="./images/chicken-shiitake-dumplings.webp" alt="">
+    <img data-preset="pumpkin-risotto" src="./images/pumpkin-risotto.webp" alt="">
+    <img data-preset="vietnamese-beef-pho" src="./images/vietnamese-beef-pho.webp" alt="">
+    <img data-preset="thai-pineapple-fried-rice" src="./images/thai-pineapple-fried-rice.webp" alt="">
+    <img data-preset="hummus-vegetable-wrap" src="./images/hummus-vegetable-wrap.webp" alt="">
+    <img data-preset="mexican-chicken-tacos" src="./images/mexican-chicken-tacos.webp" alt="">
+  </div>
+  <noscript>请启用 JavaScript，并从 AstrBot 插件详情页打开此页面。</noscript>
+  <script src="/api/plugin/page/bridge-sdk.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

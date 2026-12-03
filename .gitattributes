@@ -1,0 +1,4 @@
+pages/**/*.html text eol=lf
+pages/**/*.css text eol=lf
+pages/**/*.js text eol=lf
+pages/**/*.webp binary

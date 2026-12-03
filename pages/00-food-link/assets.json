@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "path": "index.html",
+      "sha256": "56923e5a5cf210ab58d300735623d3c72f2975145e40acfd4cf8e6dda298792f"
+    },
+    {
+      "path": "app.js",
+      "sha256": "98bd24399d81f13d261ef762bb9b5ce38761d40818b882e98272c4ac5d9a7142"
+    },
+    {
+      "path": "styles.css",
+      "sha256": "a2d140fb1d0395e3c6e2f19f8c040aa86156d00a4a24a0a8f6c0b26a2275f604"
+    },
+    {
+      "path": "images/assorted-sushi.webp",
+      "sha256": "1b424475721a480018a9ac499840e9710d1f4cbaed721a0390f4c3164f2adc25"
+    },
+    {
+      "path": "images/beijing-zhajiangmian.webp",
+      "sha256": "df32489a9e89f3088e3fd1518886bb7bb986bdde2fe6da7a1333052cf8ff3e2f"
+    },
+    {
+      "path": "images/bibimbap.webp",
+      "sha256": "0ad5465ee0bdecd2fd2ddc478c018a38556e00f0a7ed6b2b92316031f8ecc79a"
+    },
+    {
+      "path": "images/braised-beef-noodles.webp",
+      "sha256": "fa5c3d62277420b6da86bebcb9ae20b9de482d832335d4676b9028c5236758b5"
+    },
+    {
+      "path": "images/budae-jjigae.webp",
+      "sha256": "f7432137605befc1480046cb4d434d55551445a3ed51a6b5db7fe5a0b4539c5d"
+    },
+    {
+      "path": "images/cabbage-dumplings.webp",
+      "sha256": "9469c79c4d5a58bf77945912e15ca00d7df99de0b8a5b74a44278d856051b618"
+    },
+    {
+      "path": "images/cafeteria-tomato-egg-set.webp",
+      "sha256": "ea5dc23a3befea5fd49b6a7f702a318ca8e23a9e26de70aafea53bc2d5f5ad9f"
+    },
+    {
+      "path": "images/cantonese-claypot-rice.webp",
+      "sha256": "bea0a989a1d27a8f6baad95dd01d3f78b6d57fec37af54a6c6c95d14185e4dbd"
+    },
+    {
+      "path": "images/century-egg-pork-congee.webp",
+      "sha256": "e785aba8d8d6d9d030835f7a45b2a3bb5d302b8f7f27f2878394a8425c16c151"
+    },
+    {
+      "path": "images/char-siu-rice.webp",
+      "sha256": "541f2dc8447ebbc9b6241dbaae1ea228432bdcc8bae1bec7fe302444c94b40cf"
+    },
+    {
+      "path": "images/chargrilled-chicken-rice.webp",
+      "sha256": "be86a2208b592a3f708ea471ccf00c74990e3c244bb6b7413b711d2b67f197c9"
+    },
+    {
+      "path": "images/cheeseburger.webp",
+      "sha256": "4f1af3198e4d5e34491d5cb6842ac07aa5989d1ad73faf8554d94be644d3fd3d"
+    },
+    {
+      "path": "images/cheung-fun.webp",
+      "sha256": "494fef3773267fa875e3bebb8392d73b4188336fc0033b30b1c216af9c37c4e4"
+    },
+    {
+      "path": "images/chicken-shiitake-dumplings.webp",
+      "sha256": "c08659b673e8661ec57b8937ef74d81ce7eeb5df3971374017d1097ae057655a"
+    },
+    {
+      "path": "images/chongqing-xiaomian.webp",
+      "sha256": "6e7ddb43a8269d1529cf087108bd9add6fcf0ccb505d6aad3a19900635e09da9"
+    },
+    {
+      "path": "images/cold-chicken-noodles.webp",
+      "sha256": "0d988192590d71e9a713439c396ec109d24a8375129a698847d991ed46bc8cb5"
+    },
+    {
+      "path": "images/crispy-fried-chicken.webp",
+      "sha256": "09804280950ce5e73345c7ca3cef61476130c9e27ea9ed35aecf7a1fa067c8bd"
+    },
+    {
+      "path": "images/crossing-the-bridge-noodles.webp",
+      "sha256": "c431faeaf9c6b71d7ccf54e91533ad264bc3266690ba06699ab3f6801c96a66b"
+    },
+    {
+      "path": "images/cumin-lamb-skewers.webp",
+      "sha256": "b7b1aa1fdd15b9eb60735355996c9139c42148477bd1f10252bd8b7edfd64c96"
+    },
+    {
+      "path": "images/curry-rice.webp",
+      "sha256": "bb41dd21b6f8814d84d155942066639ef2f05c9bce0f79b8399ce393c49022d3"
+    },
+    {
+      "path": "images/double-roast-rice.webp",
+      "sha256": "c80229f22865f8d04e3bfdf0139baa24cceaa034b26283611976251b008637ac"
+    },
+    {
+      "path": "images/dry-fried-green-beans.webp",
+      "sha256": "a94cab1968b6af4daeb8b2295cb87bd7ae9ac515e281075fe83344b785f139f0"
+    },
+    {
+      "path": "images/dry-pot-cauliflower.webp",
+      "sha256": "bdb9275fb5561f41f29c7c9037b5c3a9323c3ec2f2c6fba9d0e776d79674387f"
+    },
+    {
+      "path": "images/egg-fried-rice.webp",
+      "sha256": "b69335ae547dd97b4b1887db9e2243359f721d1b754e0a3b409cda7a141d6230"
+    },
+    {
+      "path": "images/egg-greens-instant-noodles.webp",
+      "sha256": "24705e6b4972f65257f3ecf3094454fda810b3b48aeb77d4f38d74652ae8eff3"
+    },
+    {
+      "path": "images/fish-fragrant-eggplant.webp",
+      "sha256": "54e2834c1d82ed0d60752f28415ef081b9b93da158eba75bb862c4229c3bbda9"
+    },
+    {
+      "path": "images/garden-salad.webp",
+      "sha256": "74c78cc8ea75c89ef37e844337f39b72faddb75a4e8c493a5a4a0859ef5df0b8"
+    },
+    {
+      "path": "images/gongbao-chicken.webp",
+      "sha256": "00081b914b3e481cd110b2574f91b3f73235179aa9ea9af76ba292ee5ce85300"
+    },
+    {
+      "path": "images/grilled-cold-noodles.webp",
+      "sha256": "0d96c0ef77606a4abd2e3354dea957767483ffc0413331c3d7f28f22eeeab921"
+    },
+    {
+      "path": "images/har-gow.webp",
+      "sha256": "af1643c81af34ba5f9d581d7c510bc42e342a0bccf240a3887927e9dd58aa5f2"
+    },
+    {
+      "path": "images/hot-dry-noodles.webp",
+      "sha256": "f565d559e72eafc6cbee32fe7f80bf9a51ea37d4f494a0f7b48bca471daf1e9a"
+    },
+    {
+      "path": "images/hot-sour-glass-noodles.webp",
+      "sha256": "820e6ead8a3597bb0edcfb86e30b9d3a4b9b89948c0e552b2660c83903e8a15f"
+    },
+    {
+      "path": "images/huangmenji-rice.webp",
+      "sha256": "ad5d2554f1acab3b844e1e13eee807fa4779be3338cdd19052c0bff1b59afb5c"
+    },
+    {
+      "path": "images/hummus-vegetable-wrap.webp",
+      "sha256": "d3897b58ade33811568ccce695bf1cdf1802f3cc0d35a1d9aaa47616941b3815"
+    },
+    {
+      "path": "images/jianbing-guozi.webp",
+      "sha256": "a278b4bed1747b11f1ff74ccd473e634792aa3d213d58d7a1fdbaddbaa186ba5"
+    },
+    {
+      "path": "images/katsudon.webp",
+      "sha256": "730e4ae8dfe4c81f4edc27f1d0cdc890373a19c73e73a7e459d5081d9daa5d0c"
+    },
+    {
+      "path": "images/lanzhou-beef-noodles.webp",
+      "sha256": "b91268fa88e5d8e041a4e00ab91e23e00d9b82603fe80a1ed6b477727977ce55"
+    },
+    {
+      "path": "images/longjiang-pork-knuckle-rice.webp",
+      "sha256": "325164054209c1b8c54a38940f50e829f4067c12bef5f7f6c4dbe296285a6ddc"
+    },
+    {
+      "path": "images/luosifen.webp",
+      "sha256": "a0b35efea642dcf550daf0d1cf014459f3f99449e8f398c3a69af8f5036873ab"
+    },
+    {
+      "path": "images/mala-dry-pot.webp",
+      "sha256": "4d8745ec5e9bb5cb849fd22f1fa5d6b494b87462e3faddf2b9a80ecfe7fedee3"
+    },
+    {
+      "path": "images/malatang.webp",
+      "sha256": "b6b8fefb833dcc0865b55d08df626df7a824522cdf592ad389c67f3f457d550a"
+    },
+    {
+      "path": "images/mao-xue-wang.webp",
+      "sha256": "640152fd6c6469e275b32a3f3cc7320ff1ff1b319a931f6b44e16a946e64c0fd"
+    },
+    {
+      "path": "images/maocai.webp",
+      "sha256": "64e9b7e95ff4395800da1b769df5ad8bafaf1cd476acb1380094c13689761771"
+    },
+    {
+      "path": "images/mapo-tofu.webp",
+      "sha256": "5a47c6a2189641d337362e1a1e0ac61927a62460d735a67b729963a89c46830b"
+    },
+    {
+      "path": "images/margherita-pizza.webp",
+      "sha256": "d5f6680848c0eebff05d10c2359720672db3c279ad278dd0e82f7979a6b3ac31"
+    },
+    {
+      "path": "images/mexican-chicken-tacos.webp",
+      "sha256": "cccd071face2cb5080f07c9a1b3e22046e58b3e6b638aa1490127310794bbb47"
+    },
+    {
+      "path": "images/milk-tea-red-bean-bun.webp",
+      "sha256": "b3b97c278c36c1b1565272007e1e53ba639b8a1853ee7cdd0d629fcd9a5ff568"
+    },
+    {
+      "path": "images/millet-pumpkin-congee.webp",
+      "sha256": "a55d1d8e01b844ab91c053f4ce1698e33535151eaf2202cba02eb6bb8240c71b"
+    },
+    {
+      "path": "images/mushroom-greens-congee.webp",
+      "sha256": "57c91541a0f6fd3be503a74e13f2769df0e2291844e88efe4d3e973f0869b29b"
+    },
+    {
+      "path": "images/oden.webp",
+      "sha256": "5350ec00feff48ba99de4e1449bd6eb2f46db16dfc16ba778476272ef81adfa0"
+    },
+    {
+      "path": "images/pickled-mustard-fish.webp",
+      "sha256": "8b345dfa87affa245a63b3282733c28745e5267d29193a037d7d7951c7698f9d"
+    },
+    {
+      "path": "images/pork-wonton-soup.webp",
+      "sha256": "afc5ef2adb7c74d95b0fc31269cc63bc8a7b315944c14b10e8f4fb41eb3339c0"
+    },
+    {
+      "path": "images/pumpkin-risotto.webp",
+      "sha256": "c0f59b8889475c61d4e4eaa8bde001a0158b17b9935ea518084fdbba08261d1b"
+    },
+    {
+      "path": "images/roast-duck-rice.webp",
+      "sha256": "5b92532b3cbfa8abb92a6ede312e1b9b24958c42c71e1873c4ece0ccd8e595b2"
+    },
+    {
+      "path": "images/roujiamo.webp",
+      "sha256": "d63b06d430e9dace9f6929bd8224078d4a1f6e38554d434248145addedbc183b"
+    },
+    {
+      "path": "images/scallion-lamb.webp",
+      "sha256": "632aabe3764b5c16afbad75d5e8c28b277bd080503279b7df09654056f687c51"
+    },
+    {
+      "path": "images/scallion-oil-noodles.webp",
+      "sha256": "70fbc2bac81145423d943e8ee580f3b76266d9d0f60230d812f48f4f3e80b9ad"
+    },
+    {
+      "path": "images/shaanxi-liangpi.webp",
+      "sha256": "8713f34a115f309de583d1629cf53e42873c300b32459b4bbc1ffa4fe4e5fa61"
+    },
+    {
+      "path": "images/shaxian-peanut-noodles.webp",
+      "sha256": "71b82abfa6f82b2d5927d4c0204e0e4a5e019f16df8846d5e5c63165fb63711b"
+    },
+    {
+      "path": "images/shepherds-purse-tofu-soup.webp",
+      "sha256": "cbe8922893ea13c77772d668d41c3c78a0c6473f451396b85ebcb83392bb6f67"
+    },
+    {
+      "path": "images/shiitake-bok-choy.webp",
+      "sha256": "d5f820a43022cbd08c6598e1de5c166d5579b2d56d3f1f86e0663ef081271084"
+    },
+    {
+      "path": "images/sichuan-boiled-fish.webp",
+      "sha256": "d006a839a9b799677f77a74e82b54e1626a0deca0fcd27298fe0151f7056c877"
+    },
+    {
+      "path": "images/sichuan-chili-chicken.webp",
+      "sha256": "91ca6ef94c92d5a7b684b14c34deb08d879392a29c504c1c2cc0e7524a8a2215"
+    },
+    {
+      "path": "images/sour-soup-dumplings.webp",
+      "sha256": "38193e8ade1457993c7e4e2211598729b167fc7cce78e31d799fd509dee82cce"
+    },
+    {
+      "path": "images/soy-sauce-chow-mein.webp",
+      "sha256": "f0e41377346b157840a804e35abe55f9e63a26624a100a9ebea550434163958e"
+    },
+    {
+      "path": "images/spaghetti-bolognese.webp",
+      "sha256": "cc67e84cd6461e072aba8e6838c3b6066084fb15d84364c1faf677e1b06b3562"
+    },
+    {
+      "path": "images/spicy-grilled-fish.webp",
+      "sha256": "60e8dffbc4a8d47458afd83637d7294b1df5d7d63731639e6820594bcd404447"
+    },
+    {
+      "path": "images/steamed-fish.webp",
+      "sha256": "5e4d8826df8f56cb922eff1260ca74c6fd793daa9c58c172204b807dc3bade92"
+    },
+    {
+      "path": "images/stir-fried-broccoli.webp",
+      "sha256": "ef92aa58ee9f41126711b717d1de38627b5a02efc4e804e9546105f1812f084f"
+    },
+    {
+      "path": "images/sweet-sour-ribs.webp",
+      "sha256": "fd26a4d55db9d36b314367fc90d58d9a64b11a82d685e43827bda6a97d5a945f"
+    },
+    {
+      "path": "images/taiwanese-braised-pork-rice.webp",
+      "sha256": "d87d73d9d3de62333925445fe5b5daf9de27a95e870b1c5240d4285e95560e8c"
+    },
+    {
+      "path": "images/teriyaki-chicken-bento.webp",
+      "sha256": "7e2585fd6fe428eb096151c14587989c067698844bceac630deb892b13540aa8"
+    },
+    {
+      "path": "images/thai-pineapple-fried-rice.webp",
+      "sha256": "e81f690383bb1d5bfba4770c53a43ff0bfb9e57354035624b4b880ae3e287e57"
+    },
+    {
+      "path": "images/three-delicacies.webp",
+      "sha256": "985c4bc3515ebb440cb744a64dbf49b546c0c0a2d1f444f5025c4fe66c0efe6d"
+    },
+    {
+      "path": "images/tomato-beef-brisket-noodles.webp",
+      "sha256": "8069ce0520d8826e4c5aa0442169217f331ec7bb108ff17b5f46e77eddd8690c"
+    },
+    {
+      "path": "images/tomato-egg-noodles.webp",
+      "sha256": "accf08f126faaa6946f7b1aef5681173cca9ee8cbd291d90173c90947907d9f5"
+    },
+    {
+      "path": "images/tuna-onigiri.webp",
+      "sha256": "3f1a49350e5a3e7cd531ab686254c66793c7913b020e54d0232a17057504b6d4"
+    },
+    {
+      "path": "images/vietnamese-beef-pho.webp",
+      "sha256": "e56e5297d8d149f774439f9aff78d3dd17349fad2caa3614cbf9d50c8b0e247f"
+    },
+    {
+      "path": "images/xiaolongbao.webp",
+      "sha256": "ceb2e282b269d5f275cb362dc59716eff3623e612c7f2eddb8a474256bc9fcc0"
+    },
+    {
+      "path": "images/yuxiang-pork-rice.webp",
+      "sha256": "ef243aebb399cb7b0d0ae7bb5740bb0215f844094b03e5be855cbc50e888fb79"
+    }
+  ]
+}

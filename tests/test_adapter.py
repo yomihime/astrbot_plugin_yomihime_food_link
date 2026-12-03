@@ -1,0 +1,171 @@
+"""Adapter checks using the installed AstrBot SDK and an isolated data directory."""
+
+import importlib
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+
+@unittest.skipUnless(importlib.util.find_spec("astrbot"), "requires the AstrBot SDK")
+class AdapterTest(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.root = cls.enterClassContext(tempfile.TemporaryDirectory())
+        cls.enterClassContext(patch.dict(os.environ, {"ASTRBOT_ROOT": cls.root}))
+        repo = Path(__file__).resolve().parents[1]
+        cls.enterClassContext(patch.object(sys, "path", [str(repo.parent), *sys.path]))
+        cls.adapter = importlib.import_module(f"{repo.name}.main")
+
+    async def asyncSetUp(self):
+        from astrbot.core.provider.register import llm_tools
+
+        from astrbot.core.star.context import Context
+
+        ctx = Context.__new__(Context)
+        ctx.registered_web_apis = []
+        ctx.provider_manager = SimpleNamespace(llm_tools=llm_tools)
+        self.plugin = self.adapter.YomihimeFoodLink(ctx)
+        self.addAsyncCleanup(self.plugin.terminate)
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        with patch.object(
+            self.adapter.StarTools, "get_data_dir", return_value=Path(directory)
+        ):
+            await self.plugin.initialize()
+
+    def event(self, message="yfl", session="room", message_id=None):
+        from astrbot.core.platform.astr_message_event import AstrMessageEvent
+        from astrbot.core.platform.astrbot_message import AstrBotMessage, MessageMember
+        from astrbot.core.platform.message_type import MessageType
+        from astrbot.core.platform.platform_metadata import PlatformMetadata
+
+        body = AstrBotMessage()
+        body.type = MessageType.GROUP_MESSAGE
+        body.sender = MessageMember("one")
+        body.self_id = "bot"
+        if message_id is not None:
+            body.message_id = message_id
+        return AstrMessageEvent(
+            message, body, PlatformMetadata("test", "", "test-1"), session
+        )
+
+    async def tool(self, event, **params):
+        return json.loads(await self.plugin.food_tool(event, **params))
+
+    async def command(self, event):
+        return [
+            result.get_plain_text() async for result in self.plugin.food_command(event)
+        ]
+
+    async def test_tool_schema_and_parameter_contract(self):
+        from astrbot.core.provider.register import llm_tools
+
+        schema = llm_tools.get_func("yfl_food").parameters
+        self.assertEqual(schema["required"], ["action"])
+        for key in (
+            "candidates",
+            "preferred_tags",
+            "required_tags",
+            "excluded_tags",
+            "excluded_names",
+        ):
+            self.assertEqual(schema["properties"][key]["type"], "array")
+            self.assertEqual(schema["properties"][key]["items"], {"type": "string"})
+        for params in (
+            {},
+            {"action": "prefs", "user": "other"},
+            {"action": "pick", "candidates": []},
+        ):
+            self.assertEqual(
+                (await self.tool(self.event(), **params))["status"], "error"
+            )
+
+    async def test_missing_message_id_retries_only_same_event(self):
+        event = self.event()
+        params = dict(action="feedback", rating="like", food="测试菜")
+        self.assertEqual((await self.tool(event, **params))["weight"], 4)
+        self.assertEqual((await self.tool(event, **params))["weight"], 4)
+        self.assertEqual((await self.tool(self.event(), **params))["weight"], 5)
+
+    async def test_recipe_lookup_uses_last_pick_and_accepts_alias(self):
+        await self.command(self.event("yfl pick 番茄蛋面"))
+        current = await self.tool(self.event(), action="recipe")
+        self.assertTrue(current["has_recipe"])
+        self.assertEqual(current["food"], "番茄鸡蛋面")
+        self.assertIn("番茄", current["recipe"])
+        self.assertEqual(await self.command(self.event("yfl recipe 西红柿鸡蛋面")), [current["message"]])
+        self.assertEqual((await self.tool(self.event(session="other"), action="recipe"))["status"], "error")
+        await self.command(self.event("yfl pick 自带小炒"))
+        self.assertEqual(await self.command(self.event("yfl recipe")), ["自带小炒\n【暂无菜谱】"])
+
+    async def test_tag_feedback_shared_by_command_and_tool(self):
+        from astrbot.core.provider.register import llm_tools
+
+        self.assertEqual(llm_tools.get_func("yfl_food").parameters["properties"]["tag"]["type"], "string")
+        await self.command(self.event("yfl feedback never tag 菜系:川菜"))
+        pick = dict(action="pick", candidates=["麻婆豆腐"])
+        self.assertEqual((await self.tool(self.event(), **pick))["status"], "error")
+        self.assertIn("菜系:川菜", (await self.command(self.event("yfl prefs")))[0])
+        await self.tool(self.event(), action="feedback", rating="reset", tag="菜系:川菜")
+        self.assertEqual((await self.tool(self.event(), **pick))["status"], "ok")
+
+    async def test_recommendation_images_follow_selected_dish_and_switch(self):
+        from astrbot.api.event import ResultContentType
+        from astrbot.api.message_components import Image
+
+        event = self.event("yfl pick 麻婆豆腐")
+        reply, = [r async for r in self.plugin.food_command(event)]
+        self.assertIsInstance(reply.chain[-1], Image)
+        self.assertEqual(Path(reply.chain[-1].path).name, "mapo-tofu.webp")
+        self.assertTrue(Path(reply.chain[-1].path).is_file())
+
+        event = self.event()
+        await self.tool(event, action="pick", candidates=["麻婆豆腐"])
+        reply = event.plain_result("今天吃麻婆豆腐。")
+        event.set_result(reply.set_result_content_type(ResultContentType.LLM_RESULT))
+        await self.plugin.attach_food_image(event)
+        await self.plugin.attach_food_image(event)
+        self.assertEqual(sum(isinstance(c, Image) for c in reply.chain), 1)
+
+        event = self.event()
+        await self.tool(event, action="pick", candidates=["麻婆豆腐"])
+        event.set_result(event.plain_result("已发送").set_result_content_type(ResultContentType.STREAMING_FINISH))
+        with patch.object(event, "send", new_callable=AsyncMock) as send:
+            await self.plugin.attach_food_image(event)
+            await self.plugin.attach_food_image(event)
+            send.assert_awaited_once()
+
+        with patch.object(self.adapter, "send_images_enabled", return_value=False):
+            reply, = [r async for r in self.plugin.food_command(self.event("yfl pick 麻婆豆腐"))]
+            self.assertEqual(len(reply.chain), 1)
+        reply, = [r async for r in self.plugin.food_command(self.event("yfl pick 临时菜"))]
+        self.assertEqual(len(reply.chain), 1)
+
+    async def test_platform_redelivery_and_session_scope(self):
+        params = dict(action="feedback", rating="like", food="测试菜")
+        for _ in range(2):
+            self.assertEqual(
+                (await self.tool(self.event(message_id="a"), **params))["weight"], 4
+            )
+        self.assertEqual(
+            (await self.tool(self.event(session="other"), **params))["weight"], 5
+        )
+        other = self.event()
+        other.platform_meta.id = "second-adapter"
+        self.assertEqual((await self.tool(other, **params))["weight"], 4)
+
+    async def test_menu_uses_host_admin_and_text_commands_work(self):
+        event = self.event("yfl menu add 测试菜 菜系:测试")
+        self.assertIn("管理员", (await self.command(event))[0])
+        match = dict(action="pick", required_tags=["菜系:测试"])
+        self.assertEqual((await self.tool(self.event(), **match))["status"], "error")
+        event.role = "admin"
+        self.assertIn("测试菜", (await self.command(event))[0])
+        self.assertEqual((await self.tool(self.event(), **match))["status"], "ok")
+        self.assertIn("测试菜", (await self.command(self.event("yfl pick 测试菜")))[0])
+        self.assertIn("/yfl feedback", (await self.command(self.event("yfl help")))[0])
