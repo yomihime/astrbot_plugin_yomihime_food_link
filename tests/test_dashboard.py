@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from food_link.catalog import food_image_path, send_images_enabled
 from food_link.dashboard import PLUGIN_NAME, FoodDashboard, _dispatch
@@ -112,6 +112,13 @@ class DashboardTests(unittest.TestCase):
 
 
 class DashboardBridgeTests(unittest.IsolatedAsyncioTestCase):
+    def test_host_without_plugin_pages_needs_no_web_routes(self):
+        dashboard = FoodDashboard(SimpleNamespace(), None)
+        with patch("food_link.dashboard.find_spec", return_value=None):
+            dashboard.register()
+        self.assertFalse(dashboard.routes)
+        dashboard.close()
+
     async def test_only_authenticated_legacy_request_reads_or_changes_data(self):
         db = Path(self.enterContext(tempfile.TemporaryDirectory())) / "food.db"
         FoodService(db)
