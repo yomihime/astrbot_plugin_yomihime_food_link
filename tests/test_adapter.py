@@ -63,9 +63,18 @@ class AdapterTest(unittest.IsolatedAsyncioTestCase):
         ]
 
     async def test_tool_schema_and_parameter_contract(self):
+        from astrbot.core.agent.tool import ToolSet
         from astrbot.core.provider.register import llm_tools
+        from food_link.service import PARAMETERS
 
-        schema = llm_tools.get_func("yfl_food").parameters
+        tools = ToolSet()
+        tools.add_tool(llm_tools.get_func("yfl_food"))
+        declaration, = tools.openai_schema()
+        function = declaration["function"]
+        self.assertEqual(function["name"], "yfl_food")
+        for action in PARAMETERS:
+            self.assertIn(action, function["description"].split())
+        schema = function["parameters"]
         self.assertEqual(schema["required"], ["action"])
         for key in (
             "candidates",
@@ -91,6 +100,30 @@ class AdapterTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.tool(event, **params))["weight"], 4)
         self.assertEqual((await self.tool(event, **params))["weight"], 4)
         self.assertEqual((await self.tool(self.event(), **params))["weight"], 5)
+
+    async def test_image_lookup_uses_current_menu_after_rename(self):
+        event = self.event("yfl menu rename 麻婆豆腐 今日特餐")
+        event.role = "admin"
+        await self.command(event)
+        for label in ("今日特餐", "麻婆豆腐"):
+            event = self.event()
+            result = await self.tool(event, action="image", food=label)
+            self.assertEqual(result["food"], "今日特餐")
+            self.assertEqual(Path(event.get_extra(self.adapter.PENDING_IMAGE)).name, "mapo-tofu.webp")
+
+    async def test_asked_for_named_picture_after_model_only_suggestion(self):
+        event = self.event()
+        image = await self.tool(event, action="image", food="咖哩饭")
+        self.assertEqual(image["food"], "咖喱饭")
+        self.assertEqual(Path(event.get_extra(self.adapter.PENDING_IMAGE)).name, "curry-rice.webp")
+        # Looking up an image must not invent a previous selection.
+        self.assertEqual((await self.tool(self.event(), action="reroll"))["status"], "error")
+        await self.tool(self.event(), action="pick", candidates=["番茄鸡蛋面"])
+        await self.tool(self.event(), action="image", food="咖喱饭")
+        self.assertEqual((await self.tool(self.event(), action="image"))["food"], "番茄鸡蛋面")
+        with patch.object(self.adapter, "send_images_enabled", return_value=False):
+            self.assertIn("已关闭", (await self.tool(event, action="image", food="咖喱饭"))["message"])
+            self.assertIsNone(event.get_extra(self.adapter.PENDING_IMAGE))
 
     async def test_recipe_lookup_uses_last_pick_and_accepts_alias(self):
         await self.command(self.event("yfl pick 番茄蛋面"))
@@ -134,7 +167,7 @@ class AdapterTest(unittest.IsolatedAsyncioTestCase):
 
         event = self.event()
         await self.tool(event, action="pick", candidates=["麻婆豆腐"])
-        event.set_result(event.plain_result("已发送").set_result_content_type(ResultContentType.STREAMING_FINISH))
+        event.set_result(event.chain_result([]).set_result_content_type(ResultContentType.STREAMING_FINISH))
         with patch.object(event, "send", new_callable=AsyncMock) as send:
             await self.plugin.attach_food_image(event)
             await self.plugin.attach_food_image(event)

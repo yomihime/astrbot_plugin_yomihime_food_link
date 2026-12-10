@@ -19,6 +19,7 @@ PARAMETERS = {
     "feedback": {"rating", "food", "tag"},
     "prefs": set(),
     "recipe": {"food"},
+    "image": {"food"},
 }
 
 
@@ -32,7 +33,7 @@ def _json(value):
 
 def _validate(action, params):
     if not isinstance(action, str) or action not in PARAMETERS:
-        return "未知操作，请选择 pick、reroll、recipe、feedback 或 prefs。"
+        return "未知操作，请选择 pick、reroll、recipe、image、feedback 或 prefs。"
     if params.keys() - PARAMETERS[action]:
         return "参数错误，此操作不接受部分传入的参数。"
     for key in ("candidates", *FILTERS):
@@ -183,7 +184,7 @@ class FoodService:
             return _error("无法识别用户或会话。")
         with closing(self._connect()) as conn, conn:
             now = time.time()
-            if action == "recipe":
+            if action in ("recipe", "image"):
                 conn.execute("BEGIN")
             else:
                 conn.execute("BEGIN IMMEDIATE")
@@ -195,8 +196,8 @@ class FoodService:
                 (user, session, now),
             ).fetchone()
             state = json.loads(row[0]) if row else None
-            if action == "recipe":
-                return self._recipe(conn, menu, params.get("food"), state)
+            if action in ("recipe", "image"):
+                return self._lookup_food(conn, menu, params.get("food"), state, action)
             prefs = self._preferences(conn, menu, user)
             keys = [_json([action])]
             ref = None
@@ -278,7 +279,7 @@ class FoodService:
                 )
             return result
 
-    def _recipe(self, conn, menu, name, state):
+    def _lookup_food(self, conn, menu, name, state, action):
         if name:
             ref = menu.reference(name)
         elif state:
@@ -289,6 +290,9 @@ class FoodService:
         if not item and name:
             return _error(f"菜单里找不到「{name}」，请核对菜名或别名。")
         label = item["name"] if item else menu.item(ref, state["labels"])["name"]
+        if action == "image":
+            return {"status": "ok", "food": label, "food_id": item["id"] if item else None,
+                    "message": label}
         content = recipe_for(conn, item["id"]) if item else NO_RECIPE
         return {
             "status": "ok", "food": label, "recipe": content,

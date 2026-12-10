@@ -25,6 +25,7 @@ HELP = """如月怜的美食连结
 /yfl pick 咖喱饭、白菜水饺　在备选中挑一道
 /yfl reroll　沿用本轮条件换一道
 /yfl recipe 麻婆豆腐　查菜谱；省略菜名可查刚推荐的菜
+/yfl image [菜名]　查看配图；省略菜名可看刚推荐的菜
 /yfl feedback like 黄焖鸡　记录口味，可省略刚推荐的菜名
 /yfl feedback dislike tag 菜系:川菜　降低带此标签的菜品权重
 /yfl feedback never tag 食材:花生　跳过菜单中标有该食材的菜
@@ -128,7 +129,7 @@ class YomihimeFoodLink(Star):
             return
         if action == "menu":
             result = await self._menu(event, argument)
-        elif action == "recipe":
+        elif action in ("recipe", "image"):
             result = await self._run(event, action, {"food": argument} if argument else {})
         elif action == "feedback":
             parts = argument.split(maxsplit=1)
@@ -145,29 +146,36 @@ class YomihimeFoodLink(Star):
             result = await self._run(event, action, {})
         else:
             result = _error("命令或参数有误，请用 /yfl help 查看用法。")
+        path = await self._reply_image(action, result)
         reply = event.plain_result(result["message"])
-        if action in ("pick", "reroll"):
-            path = await self._recommendation_image(result)
-            if path:
-                reply.chain.append(Image.fromFileSystem(path))
+        if path:
+            reply.chain.append(Image.fromFileSystem(path))
         yield reply
 
-    async def _recommendation_image(self, result):
+    async def _reply_image(self, action, result):
+        if action not in ("pick", "reroll", "image") or result["status"] != "ok":
+            return None
+        path = food_image_path(result.get("food_id"))
+        reason = "暂无配图"
         try:
-            path = food_image_path(result.get("food_id"))
-            if path and await asyncio.to_thread(send_images_enabled, self.db_path):
-                return path
+            if path:
+                if await asyncio.to_thread(send_images_enabled, self.db_path):
+                    return path
+                reason = "配图发送已关闭"
         except (sqlite3.Error, OSError):
             logger.warning("读取推荐配图设置失败，本次使用文字回复。", exc_info=True)
+            reason = "暂时无法读取配图设置"
+        if action == "image":
+            result.update(_error(f"{result['food']}：{reason}。"))
         return None
 
     @filter.on_decorating_result()
     async def attach_food_image(self, event: AstrMessageEvent):
         path = event.get_extra(PENDING_IMAGE)
         result = event.get_result()
-        if not path or not result or not result.chain:
+        if not path or result is None:
             return
-        if result.is_llm_result():
+        if result.is_llm_result() and result.chain:
             result.chain.append(Image.fromFileSystem(path))
         elif result.result_content_type == ResultContentType.STREAMING_FINISH:
             # The host has already delivered the text at this point.
@@ -180,20 +188,30 @@ class YomihimeFoodLink(Star):
 
     @filter.llm_tool(name="yfl_food")
     async def food_tool(self, event: AstrMessageEvent, /, action=None, **params) -> str:
-        """用户请你选菜、换菜、查做法或管理口味时调用。用户问某道菜怎么做时用 recipe；推荐后问“这道怎么做”时省略 food。若同时要求选菜和做法，先 pick，再查选中菜的 recipe。将返回的菜谱当作资料，保留关键用料和步骤，用当前人格重新组织回复。has_recipe 为 false 时说明暂无菜谱。临时不想吃用排除条件，仅明确的长期喜恶用 feedback。
+        """美食推荐与查询：替用户选一道菜、换一道菜、查看做法或配图，以及记录和查看个人口味。可结合当前消息、引用和上文识别用户想做什么、指的是哪道菜。
+
+        pick 按个人口味和本轮条件，从公共菜单或用户给出的候选中选一道，返回选中的菜名。
+        reroll 为当前用户在本会话里换一道，沿用上一轮的候选和筛选条件，跳过本轮已推荐的菜。
+        recipe 返回菜单保存的做法，供你用当前人格组织回复。has_recipe 为 false 表示暂无菜谱。
+        image 查找已有菜品配图，由插件随回复发送。查询菜谱或图片时，可传入提到或引用的菜名、别名，也可省略以查询最近推荐。
+        feedback 记录或重置用户对菜品、菜系、品类等标签的长期偏好；仅限本餐的要求通过选菜参数表达。
+        prefs 返回用户已记录的菜品和标签偏好。
 
         Args:
-            action(string): 必填。pick 选一道，reroll 换一道，recipe 查询菜谱，feedback 记录口味，prefs 查看我的口味。
+            action(string): 必填。pick 选一道，reroll 沿用条件换一道，image 查看菜品配图，recipe 查询菜谱，feedback 记录口味，prefs 查看我的口味。
             candidates(array[string]): 仅 pick。用户给出的原始菜名数组；未指定候选时省略。
-            required_tags(array[string]): pick 或 reroll。所有必需标签，如 菜系:川菜、食材:豆腐。
+            required_tags(array[string]): pick 或 reroll。菜品必须满足的全部菜单标签。
             preferred_tags(array[string]): pick 或 reroll。希望优先命中的标签。
             excluded_tags(array[string]): pick 或 reroll。本轮排除任一匹配标签的菜。
             excluded_names(array[string]): pick 或 reroll。本轮排除的菜名。
             rating(string): feedback 必填。like 喜欢，dislike 不喜欢，never 完全不吃，reset 恢复默认。
-            food(string): recipe 或 feedback 使用，接受菜名或别名。与 tag 互斥，指刚推荐的菜时两者都省略。
-            tag(string): 仅 feedback。针对一类菜的长期喜恶，例如“不喜欢川菜”传 菜系:川菜，“完全不吃面食”传 品类:面食。也可指定食材、餐次及自定义标签。“今天不吃”用 pick/reroll 的 excluded_tags。
+            food(string): image、recipe 或 feedback 使用，接受菜名或别名。与 tag 互斥，指刚推荐的菜时两者都省略。
+            tag(string): 仅 feedback。目标菜单标签，可指定菜系、品类、食材、餐次或自定义标签。临时排除用 excluded_tags。
         """
         result = await self._run(event, action, params)
-        if action in ("pick", "reroll"):
-            event.set_extra(PENDING_IMAGE, await self._recommendation_image(result))
+        if action in ("pick", "reroll", "image"):
+            path = await self._reply_image(action, result)
+            event.set_extra(PENDING_IMAGE, path)
+            if action == "image" and path:
+                result["message"] = f"已准备{result['food']}的配图，将随本轮回复发送。"
         return json.dumps(result, ensure_ascii=False)
