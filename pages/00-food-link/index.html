@@ -35,10 +35,28 @@
     </section>
     <section id="settings" hidden>
       <div class="heading"><h1>推荐设置</h1></div>
-      <div class="setting">
-        <div><h2><label for="send-images">随推荐发送图片</label></h2><p id="image-hint">推荐有配图的菜品时，随菜名发送图片。</p></div>
+      <div class="setting image-setting">
+        <div>
+          <h2><label for="send-images">发送菜品配图</label></h2>
+          <p id="image-hint">由插件自动发送对应图片。关闭后，单独查图也会停用。</p>
+        </div>
         <input type="checkbox" id="send-images" role="switch" aria-describedby="image-hint" disabled>
       </div>
+      <form class="setting" id="trigger-form" aria-labelledby="trigger-title" hidden>
+        <h2 id="trigger-title">必触发提示词</h2>
+        <p id="trigger-hint">每行一个短语，留空关闭该项。整句匹配时，插件先执行操作，再由模型回复。</p>
+        <p class="hint">只匹配本次输入，忽略引用内容、空白、大小写和首尾的问号、叹号、句号及逗号。</p>
+        <fieldset id="trigger-fields" aria-describedby="trigger-hint">
+          <label>选一道菜<textarea name="pick" rows="3"></textarea></label>
+          <label>按原条件换菜<textarea name="reroll" rows="3"></textarea></label>
+          <label>查最近推荐的菜谱<textarea name="recipe" rows="3"></textarea></label>
+          <label>补发最近推荐的配图<textarea name="image" rows="3"></textarea></label>
+        </fieldset>
+        <div class="actions">
+          <span id="trigger-status" role="status"></span>
+          <button class="primary" id="save-triggers" type="submit">保存提示词</button>
+        </div>
+      </form>
     </section>
   </main>
   <dialog id="editor" aria-labelledby="editor-title">

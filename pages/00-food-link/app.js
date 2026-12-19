@@ -1,6 +1,9 @@
 const byId = (id) => document.getElementById(id);
 const bridge = window.AstrBotPluginPage;
 const foods = new Map();
+const triggerFields = byId("trigger-fields");
+const triggerStatus = byId("trigger-status");
+const noRecipe = "【暂无菜谱】";
 // The host signs each literal src in the entry HTML. Keep the loaded nodes
 // so filtering after those short-lived URLs expire never requests a new URL.
 const pictures = new Map(Array.from(byId("presets").children, (img) => [
@@ -8,7 +11,7 @@ const pictures = new Map(Array.from(byId("presets").children, (img) => [
 ]));
 let editingId = null;
 let loaded = false;
-let saving = false;
+let savingFood = false;
 
 function status(message, error = false) {
   byId("status").textContent = message;
@@ -80,6 +83,10 @@ async function load() {
     for (const food of data.foods) foods.set(food.id, food);
     byId("send-images").checked = data.send_images;
     byId("send-images").disabled = false;
+    if (data.triggers) {
+      renderTriggers(data.triggers);
+      byId("trigger-form").hidden = false;
+    }
     byId("add").disabled = false;
     loaded = true;
     renderMenu();
@@ -95,7 +102,7 @@ function openEditor(food) {
   byId("editor-title").textContent = food ? "编辑菜品" : "添加菜品";
   byId("name").value = food?.name ?? "";
   byId("tags").value = food?.tags.join("，") ?? "";
-  byId("recipe").value = food?.recipe && food.recipe !== "【暂无菜谱】" ? food.recipe : "";
+  byId("recipe").value = food?.recipe && food.recipe !== noRecipe ? food.recipe : "";
   byId("enabled").checked = food?.enabled ?? true;
   byId("edit-error").textContent = "";
   byId("editor").showModal();
@@ -104,7 +111,7 @@ function openEditor(food) {
 
 async function saveFood(event) {
   event.preventDefault();
-  if (saving) return;
+  if (savingFood) return;
   const food = {
     name: byId("name").value.trim(),
     tags: byId("tags").value.split(/[,，、\n]/u).map((tag) => tag.trim()).filter(Boolean),
@@ -117,9 +124,9 @@ async function saveFood(event) {
   }
   if (editingId !== null) food.id = editingId;
   const recipe = byId("recipe").value.trim();
-  const previousRecipe = foods.get(editingId)?.recipe || "【暂无菜谱】";
-  if ((recipe || "【暂无菜谱】") !== previousRecipe) food.recipe = recipe;
-  saving = true;
+  const previousRecipe = foods.get(editingId)?.recipe || noRecipe;
+  if ((recipe || noRecipe) !== previousRecipe) food.recipe = recipe;
+  savingFood = true;
   byId("save").disabled = byId("cancel").disabled = true;
   byId("edit-error").textContent = "";
   try {
@@ -135,12 +142,43 @@ async function saveFood(event) {
   } catch (error) {
     byId("edit-error").textContent = "保存失败。" + error.message;
   } finally {
-    saving = false;
+    savingFood = false;
     byId("save").disabled = byId("cancel").disabled = false;
   }
 }
 
-byId("send-images").addEventListener("change", async (event) => {
+function renderTriggers(triggers) {
+  for (const field of triggerFields.elements) {
+    field.value = (triggers[field.name] ?? []).join("\n");
+  }
+}
+
+async function saveTriggers(event) {
+  event.preventDefault();
+  if (triggerFields.disabled) return;
+
+  const triggers = {};
+  for (const field of triggerFields.elements) {
+    triggers[field.name] = field.value.split("\n").map((line) => line.trim()).filter(Boolean);
+  }
+  triggerFields.disabled = true;
+  byId("save-triggers").disabled = true;
+  triggerStatus.classList.remove("error");
+  triggerStatus.textContent = "正在保存…";
+  try {
+    const result = await bridge.apiPost("admin/settings", { triggers });
+    renderTriggers(result.triggers);
+    triggerStatus.textContent = "已保存提示词。";
+  } catch (error) {
+    triggerStatus.classList.add("error");
+    triggerStatus.textContent = "保存失败。" + error.message;
+  } finally {
+    triggerFields.disabled = false;
+    byId("save-triggers").disabled = false;
+  }
+}
+
+async function saveImageSetting(event) {
   const control = event.currentTarget;
   const requested = control.checked;
   control.disabled = true;
@@ -154,13 +192,20 @@ byId("send-images").addEventListener("change", async (event) => {
   } finally {
     control.disabled = false;
   }
-});
+}
+
+byId("send-images").onchange = saveImageSetting;
+byId("trigger-form").onsubmit = saveTriggers;
+triggerFields.oninput = () => {
+  triggerStatus.classList.remove("error");
+  triggerStatus.textContent = "修改尚未保存。";
+};
 byId("filter").onchange = renderMenu;
 byId("search").oninput = renderMenu;
 byId("retry").onclick = load;
 byId("add").onclick = () => openEditor(null);
 byId("cancel").onclick = () => byId("editor").close();
-byId("editor").oncancel = (event) => { if (saving) event.preventDefault(); };
+byId("editor").oncancel = (event) => { if (savingFood) event.preventDefault(); };
 byId("edit-form").onsubmit = saveFood;
 window.addEventListener("hashchange", route);
 route();

@@ -1,7 +1,7 @@
+import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 from food_link.service import CONTEXT_SECONDS, FoodService
@@ -62,6 +62,24 @@ class ServiceTests(unittest.TestCase):
             self.act("pick", candidates=["甲饭"], excluded_names=["甲"])["status"],
             "error",
         )
+
+    def test_recent_lookup_scope_expiry_and_recipe_image_identity(self):
+        with patch("food_link.service.time.time", return_value=10):
+            self.assertFalse(self.service.has_recent("小怜", "群"))
+            self.act("pick", candidates=["甲"])
+            self.assertTrue(self.service.has_recent("小怜", "群"))
+            self.assertFalse(self.service.has_recent("小怜", "私聊"))
+            self.assertFalse(self.service.has_recent("旁人", "群"))
+        with patch("food_link.service.time.time", return_value=9 + CONTEXT_SECONDS):
+            self.assertTrue(self.service.has_recent("小怜", "群"))
+            self.assertEqual(self.act("recipe")["food_id"], "a")
+            self.assertEqual(self.act("recipe", food="乙饭")["food_id"], "b")
+            self.assertEqual(self.act("image")["food_id"], "a")
+        with patch("food_link.service.time.time", return_value=10 + CONTEXT_SECONDS):
+            self.assertFalse(self.service.has_recent("小怜", "群"))
+            self.assertEqual(self.act("recipe")["status"], "error")
+        self.act("pick", candidates=["菜单外"])
+        self.assertIsNone(self.act("recipe")["food_id"])
 
     def test_reroll_scope_and_expiration(self):
         with patch("food_link.service.time.time", return_value=10):

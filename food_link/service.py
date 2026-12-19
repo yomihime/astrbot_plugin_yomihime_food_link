@@ -5,14 +5,14 @@ import random
 import sqlite3
 import time
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 
 from .catalog import NO_RECIPE, init_catalog, list_foods, normalize, recipe_for
-
+from .selection import FILTERS, Menu, add_filters, best_candidates, new_round
 
 CONTEXT_SECONDS = 30 * 60
 EVENT_SECONDS = 24 * 60 * 60
-FILTERS = ("required_tags", "preferred_tags", "excluded_tags", "excluded_names")
 PARAMETERS = {
     "pick": {"candidates", *FILTERS},
     "reroll": set(FILTERS),
@@ -23,7 +23,7 @@ PARAMETERS = {
 }
 
 
-def _error(message):
+def error_result(message):
     return {"status": "error", "message": message}
 
 
@@ -55,33 +55,6 @@ def _validate(action, params):
     ):
         return "请告诉我菜名。"
     return None
-
-
-class _Menu:
-    def __init__(self, foods):
-        self.by_ref = {"id:" + food["id"]: food for food in foods}
-        self.by_name = {
-            normalize(name): ref
-            for ref, food in self.by_ref.items()
-            for name in [food["name"], *food["aliases"]]
-        }
-
-    def reference(self, name):
-        key = normalize(name)
-        return self.by_name.get(key, "name:" + key)
-
-    def canonical(self, ref):
-        return self.reference(ref[5:]) if ref.startswith("name:") else ref
-
-    def item(self, ref, labels):
-        if ref in self.by_ref:
-            return self.by_ref[ref]
-        return {
-            "id": None,
-            "name": labels.get(ref, ref[5:]),
-            "tags": [],
-            "enabled": True,
-        }
 
 
 def _selection_keys(menu, action, params):
@@ -149,6 +122,100 @@ def _preference_summary(menu, prefs):
     }
 
 
+@dataclass(frozen=True)
+class _FeedbackTarget:
+    keys: list[str]
+    ref: str | None
+    tag_label: str | None = None
+    error: str | None = None
+
+
+def _feedback_target(
+    menu: Menu, prefs: dict, state: dict | None, params: dict
+) -> _FeedbackTarget:
+    rating = params["rating"]
+    if "tag" in params:
+        value = params["tag"]
+        normalized = normalize(value)
+        ref, label, error = _resolve_tag(menu, prefs, value)
+        # The original input still replays after a reset removes a retired tag.
+        keys = [_json(["feedback", rating, "tag_input", normalized])]
+        if ref or ":" in normalized:
+            keys.append(_json(["feedback", rating, ref or "tag:" + normalized]))
+        return _FeedbackTarget(keys, ref, label, error)
+
+    name = params.get("food")
+    ref = menu.reference(name) if name else None
+    if not name and state:
+        ref = menu.canonical(state["seen"][-1])
+    # An implicit request must still replay after another dish has been picked.
+    targets = [ref] if name else [None, ref]
+    if ref in menu.by_ref:
+        item = menu.by_ref[ref]
+        # A temporary name may have become a catalog alias since delivery.
+        targets.extend("name:" + normalize(n) for n in [item["name"], *item["aliases"]])
+    keys = [_json(["feedback", rating, target]) for target in dict.fromkeys(targets)]
+    return _FeedbackTarget(keys, ref)
+
+
+@dataclass(frozen=True)
+class _Event:
+    """Replay and persist under the same write lock as the action itself."""
+
+    user: str
+    session: str
+    event_id: str
+
+    def replay(self, conn: sqlite3.Connection, keys: list[str]) -> dict | None:
+        if not self.event_id:
+            return None
+        for key in keys:
+            cached = conn.execute(
+                "SELECT result,expires FROM food_events WHERE user=? AND session=? AND event=? AND target=?",
+                (self.user, self.session, self.event_id, key),
+            ).fetchone()
+            if cached:
+                if key != keys[0]:
+                    conn.execute(
+                        "INSERT INTO food_events VALUES (?,?,?,?,?,?)",
+                        (self.user, self.session, self.event_id, keys[0], *cached),
+                    )
+                return json.loads(cached[0])
+        return None
+
+    def save(
+        self, conn: sqlite3.Connection, keys: list[str], result: dict, now: float
+    ) -> None:
+        if not self.event_id:
+            return
+        payload = _json(result)
+        conn.executemany(
+            "INSERT INTO food_events VALUES (?,?,?,?,?,?)",
+            (
+                (
+                    self.user,
+                    self.session,
+                    self.event_id,
+                    key,
+                    payload,
+                    now + EVENT_SECONDS,
+                )
+                for key in keys
+            ),
+        )
+
+
+def _draw(options: list[tuple[str, int]]) -> str:
+    if len(options) == 1:
+        return options[0][0]
+    draw = random.randrange(sum(weight for _, weight in options))
+    for ref, weight in options:
+        if draw < weight:
+            return ref
+        draw -= weight
+    raise AssertionError("Weighted draw fell outside the options")
+
+
 class FoodService:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
@@ -174,109 +241,67 @@ class FoodService:
     def _connect(self):
         return sqlite3.connect(self.db_path, timeout=15)
 
+    def has_recent(self, user: str, session: str) -> bool:
+        """Check for a live recommendation without pruning or extending its lifetime."""
+        with closing(self._connect()) as conn:
+            return (
+                conn.execute(
+                    "SELECT 1 FROM food_context WHERE user=? AND session=? AND expires>?",
+                    (user, session, time.time()),
+                ).fetchone()
+                is not None
+            )
+
     def run(
         self, user: str, session: str, event_id: str, action: str, **params
     ) -> dict:
         invalid = _validate(action, params)
         if invalid:
-            return _error(invalid)
+            return error_result(invalid)
         if not user or not session:
-            return _error("无法识别用户或会话。")
+            return error_result("无法识别用户或会话。")
+
+        lookup = action in ("recipe", "image")
         with closing(self._connect()) as conn, conn:
+            conn.execute("BEGIN" if lookup else "BEGIN IMMEDIATE")
             now = time.time()
-            if action in ("recipe", "image"):
-                conn.execute("BEGIN")
-            else:
-                conn.execute("BEGIN IMMEDIATE")
-                conn.execute("DELETE FROM food_context WHERE expires<=?", (now,))
-                conn.execute("DELETE FROM food_events WHERE expires<=?", (now,))
-            menu = _Menu(list_foods(conn))
+            menu = Menu(list_foods(conn))
             row = conn.execute(
                 "SELECT state FROM food_context WHERE user=? AND session=? AND expires>?",
                 (user, session, now),
             ).fetchone()
             state = json.loads(row[0]) if row else None
-            if action in ("recipe", "image"):
+            if lookup:
                 return self._lookup_food(conn, menu, params.get("food"), state, action)
+
+            conn.execute("DELETE FROM food_context WHERE expires<=?", (now,))
+            conn.execute("DELETE FROM food_events WHERE expires<=?", (now,))
+            event = _Event(user, session, event_id)
             prefs = self._preferences(conn, menu, user)
-            keys = [_json([action])]
-            ref = None
-            tag_label = None
-            tag_error = None
-            if action in ("pick", "reroll"):
-                keys = _selection_keys(menu, action, params)
-            elif action == "feedback" and "tag" in params:
-                value = params["tag"]
-                ref, tag_label, tag_error = _resolve_tag(menu, prefs, value)
-                # Replaying the original spelling also works after a reset removes
-                # the user's last reference to a retired catalog tag.
-                keys = [
-                    _json([action, params["rating"], "tag_input", normalize(value)])
-                ]
-                if ref or ":" in normalize(value):
-                    keys.append(
-                        _json(
-                            [action, params["rating"], ref or "tag:" + normalize(value)]
-                        )
-                    )
-            elif action == "feedback":
-                name = params.get("food")
-                if name:
-                    ref = menu.reference(name)
-                elif state:
-                    ref = menu.canonical(state["seen"][-1])
-                targets = [ref] if name else [None, ref]
-                # A temporary name may have become a catalog alias since delivery.
-                if ref in menu.by_ref:
-                    item = menu.by_ref[ref]
-                    targets.extend(
-                        "name:" + normalize(n) for n in [item["name"], *item["aliases"]]
-                    )
-                keys = [
-                    _json([action, params["rating"], t]) for t in dict.fromkeys(targets)
-                ]
-            if event_id:
-                for key in keys:
-                    cached = conn.execute(
-                        "SELECT result,expires FROM food_events WHERE user=? AND session=? AND event=? AND target=?",
-                        (user, session, event_id, key),
-                    ).fetchone()
-                    if cached:
-                        if key != keys[0]:
-                            conn.execute(
-                                "INSERT INTO food_events VALUES (?,?,?,?,?,?)",
-                                (user, session, event_id, keys[0], *cached),
-                            )
-                        return json.loads(cached[0])
-            if tag_error:
-                return _error(tag_error)
+            target = None
             if action == "feedback":
-                result = self._feedback(
-                    conn, menu, user, prefs, ref, params, state, tag_label
-                )
+                target = _feedback_target(menu, prefs, state, params)
+                keys = target.keys
+            elif action == "prefs":
+                keys = [_json([action])]
+            else:
+                keys = _selection_keys(menu, action, params)
+
+            cached = event.replay(conn, keys)
+            if cached is not None:
+                return cached
+            if target is not None:
+                result = self._feedback(conn, menu, user, prefs, target, params, state)
+                # Allow corrected feedback after a failed attempt.
+                if result["status"] != "ok":
+                    return result
             elif action == "prefs":
                 result = _preference_summary(menu, prefs)
             else:
                 result = self._pick(
-                    conn, menu, user, session, prefs, action, params, state, now
+                    conn, menu, event, prefs, action, params, state, now
                 )
-            # Feedback errors have no weight change to deduplicate. A corrected
-            # target or a newly established context can now satisfy the request.
-            if event_id and (action != "feedback" or result["status"] == "ok"):
-                conn.executemany(
-                    "INSERT INTO food_events VALUES (?,?,?,?,?,?)",
-                    [
-                        (
-                            user,
-                            session,
-                            event_id,
-                            key,
-                            _json(result),
-                            now + EVENT_SECONDS,
-                        )
-                        for key in keys
-                    ],
-                )
+            event.save(conn, keys, result, now)
             return result
 
     def _lookup_food(self, conn, menu, name, state, action):
@@ -285,19 +310,21 @@ class FoodService:
         elif state:
             ref = menu.canonical(state["seen"][-1])
         else:
-            return _error("最近 30 分钟没有你的推荐记录，请告诉我想查哪道菜。")
+            return error_result("最近 30 分钟没有你的推荐记录，请告诉我想查哪道菜。")
         item = menu.by_ref.get(ref)
         if not item and name:
-            return _error(f"菜单里找不到「{name}」，请核对菜名或别名。")
+            return error_result(f"菜单里找不到「{name}」，请核对菜名或别名。")
         label = item["name"] if item else menu.item(ref, state["labels"])["name"]
-        if action == "image":
-            return {"status": "ok", "food": label, "food_id": item["id"] if item else None,
-                    "message": label}
-        content = recipe_for(conn, item["id"]) if item else NO_RECIPE
-        return {
-            "status": "ok", "food": label, "recipe": content,
-            "has_recipe": content != NO_RECIPE, "message": f"{label}\n{content}",
-        }
+        food_id = item["id"] if item else None
+        result = {"status": "ok", "food": label, "food_id": food_id, "message": label}
+        if action == "recipe":
+            content = recipe_for(conn, food_id) if food_id else NO_RECIPE
+            result.update(
+                recipe=content,
+                has_recipe=content != NO_RECIPE,
+                message=f"{label}\n{content}",
+            )
+        return result
 
     def _preferences(self, conn, menu, user):
         rows = conn.execute(
@@ -327,9 +354,15 @@ class FoodService:
                 prefs[ref] = (weight, label)
         return prefs
 
-    def _feedback(self, conn, menu, user, prefs, ref, params, state, tag_label):
+    def _feedback(self, conn, menu, user, prefs, target, params, state):
+        if target.error:
+            return error_result(target.error)
+        ref = target.ref
+        tag_label = target.tag_label
         if not ref:
-            return _error("没有找到你在当前会话最近 30 分钟的推荐，请告诉我菜名。")
+            return error_result(
+                "没有找到你在当前会话最近 30 分钟的推荐，请告诉我菜名。"
+            )
         labels = dict(state["labels"]) if state else {}
         if "food" in params:
             labels[ref] = params["food"].strip()
@@ -339,7 +372,7 @@ class FoodService:
         rating = params["rating"]
         if not old and rating in ("like", "dislike"):
             argument = f"tag {name}" if tag_label else name
-            return _error(
+            return error_result(
                 f"你已把{subject}设为不吃。要恢复推荐，请使用 /yfl feedback reset {argument}。"
             )
         weight = {
@@ -367,97 +400,32 @@ class FoodService:
             else f"{subject}的推荐权重已设为 {weight}。",
         }
 
-    def _pick(self, conn, menu, user, session, prefs, action, params, state, now):
-        if action == "reroll" and not state:
-            return _error("当前会话没有可继续的推荐，请先选一道菜。")
+    def _pick(self, conn, menu, event, prefs, action, params, state, now):
         if action == "pick":
-            state = {
-                "candidates": None,
-                "labels": {},
-                "seen": [],
-                **{k: [] for k in FILTERS},
-            }
-            if "candidates" in params:
-                for name in params["candidates"]:
-                    if normalize(name):
-                        state["labels"].setdefault(menu.reference(name), name.strip())
-                state["candidates"] = list(state["labels"])
-                if not state["candidates"]:
-                    return _error("请给我至少一个选项。")
-        for key in FILTERS:
-            values = (
-                menu.reference(v) if key == "excluded_names" else normalize(v)
-                for v in params.get(key, [])
-                if normalize(v)
-            )
-            state[key] = list(dict.fromkeys([*state[key], *values]))
-        candidates = state["candidates"]
-        source = "menu" if candidates is None else "candidates"
-        pool = (
-            menu.by_ref
-            if candidates is None
-            else dict.fromkeys(map(menu.canonical, candidates))
-        )
-        excluded = set(map(menu.canonical, state["excluded_names"] + state["seen"]))
-        required, preferred, forbidden = (set(state[k]) for k in FILTERS[:3])
-        options = []
-        blocked = 0
-        blocked_by_tag = False
-        for ref in pool:
-            food = menu.item(ref, state["labels"])
-            tags = {normalize(t) for t in food["tags"]}
-            if (
-                not food["enabled"]
-                or ref in excluded
-                or not required <= tags
-                or forbidden & tags
-            ):
-                continue
-            weight = prefs.get(ref, (3, ""))[0]
-            tag_weights = [
-                prefs["tag:" + tag][0] for tag in tags if "tag:" + tag in prefs
-            ]
-            if not weight or 0 in tag_weights:
-                blocked += 1
-                blocked_by_tag |= 0 in tag_weights
-                continue
-            weight = max(1, min(6, weight + sum(w - 3 for w in tag_weights)))
-            options.append((len(preferred & tags), ref, weight))
-        if not options:
-            if blocked and blocked == len(pool):
-                if blocked_by_tag:
-                    return _error(
-                        "这些候选都被你的菜品或标签禁选排除了，要换几个选项吗？"
-                    )
-                return _error("这几样你都设成了不吃，要换几个选项吗？")
-            if action == "reroll":
-                return _error("这一轮没有其他符合条件的菜了，可以重新选菜或放宽条件。")
-            return _error("没有符合条件的菜，请补充候选或放宽条件。")
-        best = max(score for score, _, _ in options)
-        group = [(ref, weight) for score, ref, weight in options if score == best]
-        selected = group[0][0]
-        if len(group) > 1:
-            draw = random.randrange(sum(weight for _, weight in group))
-            for ref, weight in group:
-                if draw < weight:
-                    selected = ref
-                    break
-                draw -= weight
+            state = new_round(menu, params.get("candidates"))
+            if state["candidates"] == []:
+                return error_result("请给我至少一个选项。")
+        elif not state:
+            return error_result("当前会话没有可继续的推荐，请先选一道菜。")
+        add_filters(menu, state, params)
+        options, error = best_candidates(menu, prefs, state, action)
+        if error:
+            return error_result(error)
+        selected = _draw(options)
         state["seen"].append(selected)
         conn.execute(
             "INSERT OR REPLACE INTO food_context VALUES (?,?,?,?)",
-            (user, session, _json(state), now + CONTEXT_SECONDS),
+            (event.user, event.session, _json(state), now + CONTEXT_SECONDS),
         )
         food = menu.item(selected, state["labels"])
+        matched = set(state["required_tags"]) | set(state["preferred_tags"])
         return {
             "status": "ok",
             "food": food["name"],
             "ref": selected,
             "food_id": food["id"],
-            "source": source,
+            "source": "menu" if state["candidates"] is None else "candidates",
             "tags": food["tags"],
-            "matched_tags": [
-                t for t in food["tags"] if normalize(t) in required | preferred
-            ],
+            "matched_tags": [tag for tag in food["tags"] if normalize(tag) in matched],
             "message": f"今天吃{food['name']}吧！",
         }

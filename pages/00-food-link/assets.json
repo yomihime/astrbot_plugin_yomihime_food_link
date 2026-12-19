@@ -3,15 +3,15 @@
   "assets": [
     {
       "path": "index.html",
-      "sha256": "56923e5a5cf210ab58d300735623d3c72f2975145e40acfd4cf8e6dda298792f"
+      "sha256": "6708315b6493aff80f7e08198ecb49b9eff2f0ac45f16fbcb62695e9b5ceb217"
     },
     {
       "path": "app.js",
-      "sha256": "be32ab597ce1f37cf28b2a5216959093f42bc3aaca8658d7aa44944e1b1a5d64"
+      "sha256": "4978d3648d75ee3d1735bce56a3d3491b58587e22baf41dd160c5d17985d2ae0"
     },
     {
       "path": "styles.css",
-      "sha256": "a2d140fb1d0395e3c6e2f19f8c040aa86156d00a4a24a0a8f6c0b26a2275f604"
+      "sha256": "936a41195bbcff097bf5b1bf62337c53849210761a3a94a1a788b4d91ca0f146"
     },
     {
       "path": "images/assorted-sushi.webp",

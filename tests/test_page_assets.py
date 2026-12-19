@@ -23,14 +23,18 @@ class PageAssetsTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         menu = json.loads((root / "food_link/menu.json").read_text("utf-8"))
         files = list((root / "pages/00-food-link/images").glob("*.webp"))
-        self.assertCountEqual([dish["id"] for dish in menu], (path.stem for path in files))
+        self.assertCountEqual(
+            [dish["id"] for dish in menu], (path.stem for path in files)
+        )
         for path in files:
             with self.subTest(dish=path.stem):
                 self.assertLessEqual(path.stat().st_size, 32 * 1024)
                 with Image.open(path) as photo:
                     photo.load()
-                    self.assertEqual((photo.format, photo.size, photo.mode, photo.n_frames),
-                                     ("WEBP", (304, 304), "RGB", 1))
+                    self.assertEqual(
+                        (photo.format, photo.size, photo.mode, photo.n_frames),
+                        ("WEBP", (304, 304), "RGB", 1),
+                    )
 
     def test_menu_images_and_dashboard_manifest_agree(self):
         root = Path(__file__).resolve().parents[1]
@@ -39,9 +43,10 @@ class PageAssetsTests(unittest.TestCase):
         images = {f"images/{dish['id']}.webp" for dish in menu}
         declarations = PresetImages()
         declarations.feed((page / "index.html").read_text("utf-8"))
-        self.assertCountEqual(declarations.images, [
-            (dish["id"], "./images/" + dish["id"] + ".webp") for dish in menu
-        ])
+        self.assertCountEqual(
+            declarations.images,
+            [(dish["id"], "./images/" + dish["id"] + ".webp") for dish in menu],
+        )
         manifest = json.loads((page / "assets.json").read_text("utf-8"))
         self.assertCountEqual(
             (entry["path"] for entry in manifest["assets"]),
@@ -49,4 +54,6 @@ class PageAssetsTests(unittest.TestCase):
         )
         for entry in manifest["assets"]:
             data = (page / entry["path"]).read_bytes()
-            self.assertEqual(hashlib.sha256(data).hexdigest(), entry["sha256"], entry["path"])
+            self.assertEqual(
+                hashlib.sha256(data).hexdigest(), entry["sha256"], entry["path"]
+            )

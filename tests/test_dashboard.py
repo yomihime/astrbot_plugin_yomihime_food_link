@@ -82,6 +82,35 @@ class DashboardTests(unittest.TestCase):
             _dispatch(self.db, "settings", {"send_images": "false"})
         self.assertIsNone(food_image_path("../index"))
 
+    def test_trigger_groups_persist_and_reject_ambiguous_or_invalid_changes(self):
+        groups = dict(pick=["Dinner", "ＤＩＮＮＥＲ！"], reroll=[], image=[], recipe=[])
+        saved = _dispatch(self.db, "settings", {"triggers": groups})["triggers"]
+        self.assertEqual(saved["pick"], ["Dinner"])
+        FoodService(self.db)
+        for invalid in (["dinner?"], [None], [" /test"], ["?!"], "word"):
+            with self.assertRaises(ValueError):
+                _dispatch(
+                    self.db, "settings", {"triggers": {**groups, "image": invalid}}
+                )
+        self.assertEqual(_dispatch(self.db, "read", {})["triggers"], saved)
+        empty = {key: [] for key in groups}
+        _dispatch(self.db, "settings", {"triggers": empty})
+        FoodService(self.db)
+        self.assertEqual(_dispatch(self.db, "read", {})["triggers"], empty)
+
+    def test_trigger_upgrade_preserves_menu_preferences_and_image_setting(self):
+        self.save(name="原有菜品", tags=["家常"], enabled=True)
+        self.service.run("u", "s", "1", "feedback", food="原有菜品", rating="never")
+        _dispatch(self.db, "settings", {"send_images": False})
+        before = _dispatch(self.db, "read", {})
+        with closing(sqlite3.connect(self.db)) as conn, conn:
+            conn.execute("DROP TABLE food_triggers")
+        service = FoodService(self.db)
+        self.assertEqual(_dispatch(self.db, "read", {}), before)
+        self.assertIn("今天吃什么", before["triggers"]["pick"])
+        result = service.run("u", "s", "2", "pick", candidates=["原有菜品"])
+        self.assertEqual(result["status"], "error")
+
     def test_recipe_updates_are_live_and_older_clients_preserve_content(self):
         fields = dict(name="测试菜", tags=[], enabled=True)
         dish = self.save(**fields)
@@ -95,7 +124,9 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual((result["food"], result["recipe"]), ("新菜名", recipe))
         self.save(**fields, recipe="  ")
         result = self.service.run("u", "s", "same", "recipe", food="测试菜")
-        self.assertEqual((result["has_recipe"], result["recipe"]), (False, "【暂无菜谱】"))
+        self.assertEqual(
+            (result["has_recipe"], result["recipe"]), (False, "【暂无菜谱】")
+        )
 
     def test_recipe_migration_for_existing_install_and_expired_context(self):
         with closing(sqlite3.connect(self.db)) as conn, conn:

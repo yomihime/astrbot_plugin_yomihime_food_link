@@ -43,7 +43,7 @@ nav a[aria-current]::before { content: ""; position: absolute; left: -18px; top:
 main { margin-left: 218px; max-width: 1680px; }
 header { display: flex; gap: 12px; padding: 13px 32px; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 section { padding: 20px 32px 40px; }
-.heading, .toolbar, .setting, .actions { display: flex; align-items: center; gap: 12px; }
+.heading, .toolbar, .image-setting, .actions { display: flex; align-items: center; gap: 12px; }
 .heading { justify-content: space-between; padding-bottom: 16px; border-bottom: 2px solid var(--gold); }
 h1, h2, h3 { margin: 0; font-family: var(--serif); }
 h1 { font-size: 28px; letter-spacing: 1px; }
@@ -74,8 +74,23 @@ nav a:focus-visible { outline-color: var(--gold); }
 .state.active { color: var(--good); }
 .state::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; background: currentColor; }
 #empty, .setting { background: var(--panel); padding: 20px; border: 1px solid var(--border); }
-.setting { margin-top: 18px; justify-content: space-between; max-width: 720px; }
+.setting { margin-top: 18px; max-width: 780px; }
+.image-setting { justify-content: space-between; }
 .setting p, .hint { color: var(--muted); margin: 3px 0; }
+#trigger-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 254px), 1fr));
+  gap: 14px 18px;
+  border: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+#trigger-fields label { display: grid; gap: 6px; min-width: 0; }
+#trigger-fields textarea { width: 100%; min-width: 0; }
+#trigger-form .actions { flex-wrap: wrap; }
+#trigger-status { flex: 1 1 145px; overflow-wrap: anywhere; color: var(--good); }
+#trigger-status.error { color: var(--error); }
 #send-images { appearance: none; flex: none; width: 44px; height: 26px; border: 1px solid var(--muted); border-radius: 20px; background: var(--panel); }
 #send-images::before { content: ""; display: block; margin: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); }
 #send-images:checked { background: var(--accent); border-color: var(--accent); }

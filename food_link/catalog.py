@@ -10,6 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from uuid import uuid4
 
+from .triggers import read_triggers
 
 _IMAGE_DIR = Path(__file__).resolve().parents[1] / "pages/00-food-link/images"
 NO_RECIPE = "【暂无菜谱】"
@@ -17,21 +18,45 @@ NO_RECIPE = "【暂无菜谱】"
 
 @lru_cache(maxsize=1)
 def _preset_recipes():
-    return json.loads(Path(__file__).with_name("recipes.json").read_text(encoding="utf-8"))
+    return json.loads(
+        Path(__file__).with_name("recipes.json").read_text(encoding="utf-8")
+    )
 
 
 def recipe_for(conn, food_id):
-    saved = conn.execute("SELECT content FROM food_recipes WHERE food_id=?", (food_id,)).fetchone()
+    saved = conn.execute(
+        "SELECT content FROM food_recipes WHERE food_id=?", (food_id,)
+    ).fetchone()
     return saved[0] if saved else _preset_recipes().get(food_id, NO_RECIPE)
+
 
 # Match the original factory tags before upgrading an existing preset.
 _ORIGINAL_TAGS = {
     "mapo-tofu": ["菜系:川菜", "食材:豆腐", "餐次:午餐", "餐次:晚餐"],
     "gongbao-chicken": ["菜系:川菜", "食材:鸡肉", "餐次:午餐", "餐次:晚餐"],
-    "three-delicacies": ["菜系:东北菜", "食材:土豆", "食材:茄子", "食材:青椒", "饮食:素食", "餐次:晚餐"],
+    "three-delicacies": [
+        "菜系:东北菜",
+        "食材:土豆",
+        "食材:茄子",
+        "食材:青椒",
+        "饮食:素食",
+        "餐次:晚餐",
+    ],
     "steamed-fish": ["菜系:粤菜", "食材:鲈鱼", "餐次:晚餐"],
-    "shiitake-bok-choy": ["食材:香菇", "食材:油菜", "饮食:素食", "餐次:午餐", "餐次:晚餐"],
-    "dry-fried-green-beans": ["菜系:川菜", "食材:四季豆", "食材:猪肉", "餐次:午餐", "餐次:晚餐"],
+    "shiitake-bok-choy": [
+        "食材:香菇",
+        "食材:油菜",
+        "饮食:素食",
+        "餐次:午餐",
+        "餐次:晚餐",
+    ],
+    "dry-fried-green-beans": [
+        "菜系:川菜",
+        "食材:四季豆",
+        "食材:猪肉",
+        "餐次:午餐",
+        "餐次:晚餐",
+    ],
     "sweet-sour-ribs": ["食材:排骨", "食材:猪肉", "餐次:午餐", "餐次:晚餐"],
 }
 
@@ -81,6 +106,9 @@ def init_catalog(conn: sqlite3.Connection) -> None:
         food_id TEXT PRIMARY KEY REFERENCES foods(id), content TEXT NOT NULL
     )""")
     conn.execute("CREATE TABLE IF NOT EXISTS food_seed (digest TEXT PRIMARY KEY)")
+    conn.execute("""CREATE TABLE IF NOT EXISTS food_triggers (
+        id INTEGER PRIMARY KEY CHECK(id = 1), content TEXT NOT NULL
+    )""")
     conn.execute(
         """CREATE TABLE IF NOT EXISTS food_settings (
             id INTEGER PRIMARY KEY CHECK(id = 1),
@@ -97,8 +125,11 @@ def init_catalog(conn: sqlite3.Connection) -> None:
             previous_tags = _ORIGINAL_TAGS[item["id"]]
             conn.execute(
                 "UPDATE foods SET tags=? WHERE id=? AND tags=?",
-                (json.dumps(item["tags"], ensure_ascii=False), item["id"],
-                 json.dumps(previous_tags, ensure_ascii=False)),
+                (
+                    json.dumps(item["tags"], ensure_ascii=False),
+                    item["id"],
+                    json.dumps(previous_tags, ensure_ascii=False),
+                ),
             )
         conn.execute("PRAGMA user_version=1")
     for item in items:
@@ -142,7 +173,11 @@ def _read_foods(conn, food_id=None):
     ):
         if key not in foods:
             foods[key] = dict(
-                id=key, name=name, aliases=[], tags=json.loads(tags), enabled=bool(enabled)
+                id=key,
+                name=name,
+                aliases=[],
+                tags=json.loads(tags),
+                enabled=bool(enabled),
             )
         if label != name:
             foods[key]["aliases"].append(label)
@@ -173,16 +208,27 @@ def send_images_enabled(db_path: Path) -> bool:
 
 def _page_food(food, recipe):
     image = food_image_path(food["id"])
-    return {**food, "recipe": recipe, "image": f"images/{image.name}" if image else None}
+    return {
+        **food,
+        "recipe": recipe,
+        "image": f"images/{image.name}" if image else None,
+    }
 
 
 def dashboard_state(db_path):
     with closing(sqlite3.connect(db_path, timeout=15)) as conn, conn:
         conn.execute("BEGIN")
-        recipes = {**_preset_recipes(), **dict(conn.execute("SELECT food_id, content FROM food_recipes"))}
+        recipes = {
+            **_preset_recipes(),
+            **dict(conn.execute("SELECT food_id, content FROM food_recipes")),
+        }
         return {
-            "foods": [_page_food(food, recipes.get(food["id"], NO_RECIPE)) for food in list_foods(conn)],
+            "foods": [
+                _page_food(food, recipes.get(food["id"], NO_RECIPE))
+                for food in list_foods(conn)
+            ],
             "send_images": _send_images(conn),
+            "triggers": read_triggers(conn),
         }
 
 
@@ -190,7 +236,9 @@ def update_settings(db_path, send_images):
     if type(send_images) is not bool:
         raise ValueError("请指定是否发送菜品图片。")
     with _catalog_transaction(db_path) as conn:
-        conn.execute("INSERT OR REPLACE INTO food_settings VALUES (1, ?)", (send_images,))
+        conn.execute(
+            "INSERT OR REPLACE INTO food_settings VALUES (1, ?)", (send_images,)
+        )
     return {"send_images": send_images}
 
 
@@ -213,7 +261,9 @@ def save_food(db_path, name, tags, enabled, food_id=None, recipe=None):
             food_id = uuid4().hex
             _insert_food(conn, food_id, name, [], [])
         else:
-            if not isinstance(food_id, str) or not (foods := _read_foods(conn, food_id)):
+            if not isinstance(food_id, str) or not (
+                foods := _read_foods(conn, food_id)
+            ):
                 raise ValueError("找不到要编辑的菜品。")
             if foods[0]["name"] != name:
                 renamed = _change(conn, "rename", foods[0]["name"], [name])
@@ -224,9 +274,13 @@ def save_food(db_path, name, tags, enabled, food_id=None, recipe=None):
             (json.dumps(tags, ensure_ascii=False), enabled, food_id),
         )
         if recipe is not None:
-            conn.execute("INSERT OR REPLACE INTO food_recipes VALUES (?,?)",
-                         (food_id, recipe.strip() or NO_RECIPE))
-        return {"food": _page_food(_read_foods(conn, food_id)[0], recipe_for(conn, food_id))}
+            conn.execute(
+                "INSERT OR REPLACE INTO food_recipes VALUES (?,?)",
+                (food_id, recipe.strip() or NO_RECIPE),
+            )
+        return {
+            "food": _page_food(_read_foods(conn, food_id)[0], recipe_for(conn, food_id))
+        }
 
 
 def _change(conn, operation, name, values):
@@ -257,7 +311,10 @@ def _change(conn, operation, name, values):
             return dict(status="error", message="请提供一个新菜名。")
         owner = _lookup(conn, new_name)
         if owner and owner != food_id:
-            return dict(status="error", message=f"「{new_name}」已被其他菜品使用，请换一个名称。")
+            return dict(
+                status="error",
+                message=f"「{new_name}」已被其他菜品使用，请换一个名称。",
+            )
         if owner:
             conn.execute(
                 "UPDATE food_names SET name=? WHERE normalized=?",
@@ -276,7 +333,12 @@ def _change(conn, operation, name, values):
         conn.execute("UPDATE foods SET enabled=0 WHERE id=?", (food_id,))
         message = "已停用"
     food = _read_foods(conn, food_id)[0]
-    return dict(status="ok", message=f"{message}「{food['name']}」。", food=food, created=created)
+    return dict(
+        status="ok",
+        message=f"{message}「{food['name']}」。",
+        food=food,
+        created=created,
+    )
 
 
 @contextmanager
@@ -293,7 +355,9 @@ def manage_menu(db_path: Path, operation: str, name: str, values: list[str]) -> 
         return dict(status="error", message="未知菜单操作。")
     if not isinstance(name, str) or not (name := _display(name)):
         return dict(status="error", message="请提供菜名。")
-    if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+    if not isinstance(values, list) or any(
+        not isinstance(value, str) for value in values
+    ):
         return dict(status="error", message="菜单参数需要使用文本。")
     with _catalog_transaction(db_path) as conn:
         return _change(conn, operation, name, values)

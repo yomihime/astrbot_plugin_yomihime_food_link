@@ -1,8 +1,8 @@
 name: astrbot_plugin_yomihime_food_link
 display_name: 如月怜的美食连结
 short_desc: 按个人口味选一道菜
-desc: 从菜单或备选中按个人口味推荐菜品和配图，可用指令或对话查询做法。支持在后台维护菜名、菜谱、标签和启用状态。
-version: v0.1.1
+desc: 从菜单或备选中按个人口味推荐菜品和配图，可用指令或对话查询做法。后台可配置必触发提示词、自动配图和公共菜单。
+version: v0.2.0
 author: yomihime
 repo: https://github.com/yomihime/astrbot_plugin_yomihime_food_link
 astrbot_version: ">=4.5.7"

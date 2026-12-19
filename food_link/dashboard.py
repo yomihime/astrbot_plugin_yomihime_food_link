@@ -7,7 +7,7 @@ from importlib.util import find_spec
 from types import SimpleNamespace
 
 from .catalog import dashboard_state, save_food, update_settings
-
+from .triggers import load_index, save_triggers
 
 PLUGIN_NAME = "astrbot_plugin_yomihime_food_link"
 _OPERATIONS = ("read", "save-food", "settings")
@@ -20,9 +20,13 @@ def _quart_web_api():
 
     def current_request():
         return SimpleNamespace(
-            method=request.method, path=request.path, headers=request.headers,
-            username=getattr(g, "username", None), content_type=request.content_type,
-            json=request.get_json, origin=request.host_url.rstrip("/"),
+            method=request.method,
+            path=request.path,
+            headers=request.headers,
+            username=getattr(g, "username", None),
+            content_type=request.content_type,
+            json=request.get_json,
+            origin=request.host_url.rstrip("/"),
         )
 
     def respond(data, status_code=200, headers=None):
@@ -56,13 +60,22 @@ def _dispatch(db_path, operation, body):
         return dashboard_state(db_path)
     if operation == "settings" and body.keys() == {"send_images"}:
         return update_settings(db_path, body["send_images"])
+    if operation == "settings" and body.keys() == {"triggers"}:
+        return save_triggers(db_path, body["triggers"])
     if operation == "save-food":
         fields = {"name", "tags", "enabled"}
-        if (fields <= body.keys() <= fields | {"id", "recipe"}
-                and ("id" not in body or isinstance(body["id"], str))
-                and ("recipe" not in body or isinstance(body["recipe"], str))):
+        if (
+            fields <= body.keys() <= fields | {"id", "recipe"}
+            and ("id" not in body or isinstance(body["id"], str))
+            and ("recipe" not in body or isinstance(body["recipe"], str))
+        ):
             return save_food(
-                db_path, body["name"], body["tags"], body["enabled"], body.get("id"), body.get("recipe")
+                db_path,
+                body["name"],
+                body["tags"],
+                body["enabled"],
+                body.get("id"),
+                body.get("recipe"),
             )
     raise ValueError("请求参数有误。")
 
@@ -72,6 +85,20 @@ class FoodDashboard:
         self.context = context
         self.db_path = db_path
         self.routes = {}
+        self.trigger_index = {}
+        self._settings_lock = asyncio.Lock()
+
+    async def reload_triggers(self):
+        self.trigger_index = await asyncio.to_thread(load_index, self.db_path)
+
+    async def dispatch(self, operation, body):
+        if operation != "settings":
+            return await asyncio.to_thread(_dispatch, self.db_path, operation, body)
+        async with self._settings_lock:
+            result = await asyncio.to_thread(_dispatch, self.db_path, operation, body)
+            if "triggers" in result:
+                await self.reload_triggers()
+            return result
 
     def register(self):
         if self.routes:
@@ -136,7 +163,7 @@ class FoodDashboard:
                 body = await request.json()
                 if self.routes.get(path) is not handler:
                     return error("管理接口已关闭。", 403)
-                data = await asyncio.to_thread(_dispatch, self.db_path, operation, body)
+                data = await self.dispatch(operation, body)
             except ValueError as exc:
                 return error(str(exc), 400)
             except (sqlite3.Error, OSError):
